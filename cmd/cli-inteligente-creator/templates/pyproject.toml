@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "meu-cli"
+version = "0.1.0"
+description = "<uma frase sobre o CLI>"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+meu-cli = "meu_cli.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/meu_cli"]
+
+[tool.ruff]
+line-length = 100
