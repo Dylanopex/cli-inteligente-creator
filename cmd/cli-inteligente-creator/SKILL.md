@@ -4,7 +4,7 @@ description: "Cria, audita e otimiza CLIs agent-first: contrato JSON estável, d
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.2.6"
+  version: "0.2.7"
 ---
 
 # CLI Inteligente Creator
@@ -122,6 +122,9 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 
 ## Pitfalls
 
+- **Testes que travam lista exata de IDs ou textos de UI/HTML**: ao adicionar um ID novo (menu, botão, campo), o teste que compara a lista exata quebra. Estender a lista esperada no mesmo commit e documentar os IDs novos.
+- **Falha dupla no mesmo bloco em modelo local = fallback declarado.** Depois de 2 falhas da rota mais alta no mesmo bloco, não insistir na 3ª: assumir a escrita ou trocar de rota, registrar a causa (model/spec/env) e re-testar de fora.
+- **Fixture de ouro só vale se saiu do código atual.** Snapshot de sample gerado antes de uma mudança de defaults reprova regressão falsa; capturar o baseline antes de editar ou comparar contra fórmula/constantes.
 - `python3` no terminal é 3.9.6: não use sintaxe 3.10+ (`match`, `X | Y`) sem venv do Homebrew/uv. Verifique o interpretador antes.
 - Não use `-f` curto para duas opções (Typer/Click fica ambíguo).
 - Comando interativo nunca bloqueia quando stdin não é TTY; ofereça `--yes` e defaults.
@@ -143,3 +146,5 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 - [ ] Companion skill em `~/.commandcode/skills/<nome>/` com 3 exemplos testados (visível em `cmd skills list`)
 - [ ] CLI que dirige GUI: aceite real numa janela inócua (ex.: `open -a TextEdit /tmp/te_doc.txt`; nunca a janela do Hermes em sessão ativa), conferindo o efeito pela árvore AX (`cua-driver call get_window_state`) e não só pelo 204; aba oculta de Chromium headless não roda o poll JS (`document.hidden`), então teste o polling por HTTP puro e digite com ~0,8 s de pausa depois do clique.
 - [ ] Em auditoria: baseline de startup e relatório P0-P3 entregues antes de editar
+- [ ] IDs/strings novos de UI/HTML entraram junto com a atualização do teste de lista exata
+- [ ] Fallback por 2 falhas de modelo local registrado (rota, causa, evidência) antes de assumir a escrita

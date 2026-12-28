@@ -1,7 +1,7 @@
 ---
 name: cli-inteligente-creator
 description: "Cria CLIs agent-first, rápidas e verificáveis."
-version: 0.2.6
+version: 0.2.7
 author: Savio (Dylan), Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -118,8 +118,24 @@ Use quando Dylan pedir para revisar, melhorar ou otimizar um CLI que já existe,
 
 Para elevar o nível do CLI: leia `references/complementos.md` — skills, plugins e MCPs com gatilho por item, skills do Hub e MCPs externos com identificador/comando de instalação, e catálogos do GitHub para garimpar. Carregue só o que o passo pede; não despeje catálogo inteiro em `~/.hermes/skills`.
 
-## Pitfalls
+## Entregar a skill pronta (para outra pessoa ou máquina)
 
+Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
+
+1. **Zip da pasta**: `SKILL.md` + `references/` + `templates/`. O destino descompacta em `~/.hermes/skills/<categoria>/<nome>/` e abre sessão nova; `hermes skills list` deve mostrar como `local`. Em outro perfil, copie para `~/.hermes/profiles/<nome>/skills/<categoria>/`.
+2. **GitHub**: repo com a pasta da skill (SKILL.md na raiz) → no destino `hermes skills tap add <owner>/<repo>`, `hermes skills search <nome>`, `hermes skills install <id> --yes`; ou clone direto para a pasta de skills. `hermes skills publish <path> --to clawhub|github` publica em registry.
+3. **README para quem chega**: diga o que a skill pede no primeiro uso (`references/setup.md`) e, se o destino também roda Command Code, inclua a cópia adaptada em `cmd/<nome>/` (instala em `~/.commandcode/skills/<nome>/`; `cmd skills list` deve listar em Global).
+4. **URL direta de um SKILL.md** (`hermes skills install https://raw.../SKILL.md`) baixa só o arquivo: as referências e os templates ficam para trás; para levar a pasta inteira use clone ou tap.
+5. **Conferir o remoto**: `gh api repos/<owner>/<repo>/contents --jq '.[].name'` e a versão em `.../contents/SKILL.md` (base64 -d). Sem chave SSH registrada o push falha com `Permission denied (publickey)`: troque o remote para HTTPS e rode `gh auth setup-git` (detalhe na skill `github`).
+6. Ao publicar versão nova, atualize as cópias locais (default, command-code, cmd) e confira com `diff -r`; a cópia do cmd permanece sem referências Hermes.
+
+## Pitfalls
+- **Port de lógica JS→Python: procurar antes a mesma conta já no gerador.** Antes de criar módulo novo de port, grepar o gerador por onde os mesmos deltas já são assados (ex.: `_bake_panel`/`_bake_padroes` no `bm_cli.py`); portar/estender em vez de duplicar. Testar contra valores derivados da fórmula, nunca contra fixture antigo que pode estar defasado.
+- **Delegar a modelo local: 1 bloco = 1 arquivo-alvo e critério de aceite.** Brief com 5 subtarefas faz o subagente entrar em ciclo de leitura (visto: 45 min repetindo `read_file`/`terminal` em loop, 0 arquivos escritos); escrever no brief "máximo 3 leituras antes de editar; >8 chamadas sem editar = pare e devolva o que tem". O brief tem que ser autossuficiente (o subagente não vê a conversa).
+- **Modelo local com contexto gigante + outro modelo residente derruba o Metal**: `llama-server` com `--ctx-size` 746k e KV q8 respondeu `Insufficient Memory`/`Compute error` durante 19 retries; baixar o contexto no `window_overrides.json`/`presets.ini` (~65536) e reiniciar o router resolveu. Resposta runaway (20k+ tokens, `finish_reason=length`) também acontece: matar o child `llama-server` e deixar o retry do cliente; conferir em `git status`/diff se o arquivo foi realmente escrito (relato do subagente não é prova).
+- **Testes que travam lista exata de IDs ou textos de UI/HTML**: ao adicionar um ID novo (menu, botão, campo), o teste que compara a lista exata quebra. Estender a lista esperada no mesmo commit e documentar os IDs novos. Em auditoria de qualquer diff que mexa em template/HTML/JS: rodar esse teste primeiro e conferir que os IDs antigos continuam na ordem.
+- **Falha dupla no mesmo bloco em modelo local = fallback declarado.** Depois de 2 falhas da rota mais alta (ex.: `qwen-hard`) no mesmo bloco, não insistir na 3ª: o orquestrador/supervisor assume a escrita ou troca de rota, registra `causa` (model/spec/env) no ledger e re-testa de fora. Sem registro não é fallback, é atalho.
+- **Fixture de ouro só vale se saiu do código atual.** Snapshot de sample gerado antes de uma mudança de defaults (ex.: `estado_inicial_exemplo.json` com fx antigo) reprova regressão falsa. Capturar o baseline rodando antes de editar, ou comparar contra fórmula/constantes; em auditoria, se não existe teste de "chamada sem argumento = idêntico ao atual", pedir um.
 - `python3` no terminal é 3.9.6: não use sintaxe 3.10+ (`match`, `X | Y`) sem venv do Homebrew/uv. Verifique o interpretador antes.
 - Não use `-f` curto para duas opções (Typer/Click fica ambíguo).
 - Comando interativo nunca bloqueia quando stdin não é TTY; ofereça `--yes` e defaults.
@@ -130,6 +146,7 @@ Para elevar o nível do CLI: leia `references/complementos.md` — skills, plugi
 - Ao entregar a criação de um CLI a um agente Hermes em sessão one-shot (`hermes -z` ou `hermes chat --oneshot`), suba antes `delegation.oneshot_max_children` (default 2) para o número de blocos planejado, no perfil que delega: cada bloco via `delegate_task` consome a cota e, ao estourar (`Delegation budget ... exhausted (2/2 subagents used)`), o agente faz o resto inline ou cai para o CLI pago fora da escada. Confira também nesse perfil `local_runtime.enabled: true` (o switch é por perfil mesmo com o default ligado) e o provider das rotas locais no config dele (ex.: glimmer-local com base_url); sem isso as rotas `llamacpp`/`glimmer` falham com `local model server is turned off` e o ledger só registra fail cause=env.
 - `uv tool install` aceita um pacote por vez (`uv tool install ruff`, depois `uv tool install mypy`); dois nomes juntos dão `unexpected argument`.
 - `skill_manage` escreve só no perfil ativo. Para dar a skill a outro perfil/agente (ex.: `command-code`), copie a pasta inteira para `~/.hermes/profiles/<nome>/skills/<categoria>/<skill>/` e confirme com `diff -r`.
+- SKILL.md carrega inteiro no contexto de toda sessão que a usa: mantenha o corpo enxuto (perto de 200 linhas) e mova profundidade para `references/<tópico>.md` com um ponteiro no corpo. O lint de skill acusa `oversized-body` quando passa disso.
 - Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes), perfil command-code em `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator`, e versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as duas cópias e mantenha a do cmd sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
 
 ## Verification
@@ -142,3 +159,5 @@ Para elevar o nível do CLI: leia `references/complementos.md` — skills, plugi
 - [ ] Companion skill em `~/.hermes/skills/<nome>/` com 3 exemplos testados
 - [ ] CLI que dirige GUI: aceite real numa janela inócua (ex.: `open -a TextEdit /tmp/te_doc.txt`; nunca a janela do Hermes em sessão ativa), conferindo o efeito pela árvore AX (`cua-driver call get_window_state`) e não só pelo 204; aba oculta de Chromium headless não roda o poll JS (`document.hidden`), então teste o polling por HTTP puro e digite com ~0,8 s de pausa depois do clique.
 - [ ] Em auditoria: baseline de startup e relatório P0-P3 entregues antes de editar
+- [ ] IDs/strings novos de UI/HTML entraram junto com a atualização do teste de lista exata
+- [ ] Fallback por 2 falhas de modelo local registrado (rota, causa, evidência) antes de assumir a escrita
