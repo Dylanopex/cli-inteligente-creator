@@ -2,7 +2,7 @@
 
 Skill de Hermes Agent (formato Agent Skills, `SKILL.md` + `references/` + `templates/`) para criar, auditar e otimizar CLIs agent-first: contrato JSON estável (`{ok,data,error,meta}`), `doctor --json`, verbos estreitos, `--dry-run`, exit codes, startup abaixo de 300 ms, README e companion skill.
 
-Versão atual: 0.2.8 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
+Versão atual: 0.3.0 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
 
 ## Instalar no seu Hermes
 
@@ -22,7 +22,7 @@ hermes skills install <identificador que o search mostrar> --yes
 
 ## Para o Command Code (cmd)
 
-O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.2.8, com caminhos e companion skill próprios do cmd). Instalação:
+O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.3.0, com caminhos e companion skill próprios do cmd). Instalação:
 
 ```bash
 cp -R cmd/cli-inteligente-creator ~/.commandcode/skills/cli-inteligente-creator
@@ -42,4 +42,6 @@ Ao carregar a skill numa máquina nova, o agente lê `references/setup.md` e con
 - `references/stacks.md` — matriz de stack por caso e orçamentos de performance.
 - `references/setup.md` — checklist de instalação numa máquina nova (a skill pede os complementos ao ser carregada).
 - `references/complementos.md` — skills, plugins e MCPs que elevam o CLI, skills do Hub e MCPs externos com identificador/comando, catálogos do GitHub para garimpar.
+- `references/ambiente-runtime.md` — sanidade de interpretador Python e `PYTHONPATH` (qual `python3` tem a lib, armadilha do PYTHONPATH de outro venv).
+- `references/pitfalls-de-campo.md` — lições de campo e verificações específicas de outros projetos (port JS→Python, modelo local, UI/HTML, delegação one-shot, uv).
 - `templates/` — `cli_skeleton.py`, `pyproject.toml`, `Makefile`.

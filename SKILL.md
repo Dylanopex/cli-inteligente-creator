@@ -5,7 +5,7 @@ license: MIT
 compatibility: "macOS, Linux"
 metadata:
   author: "Savio (Dylan), Hermes Agent"
-  version: 0.2.8
+  version: 0.3.0
   hermes:
     tags: [cli, scripts, python, node, rust, go, agent-first]
     related_skills: [test-driven-development, requesting-code-review, systematic-debugging]
@@ -22,6 +22,22 @@ Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comand
 - Modernizar CLI existente para JSON estável, exit codes, dry-run e doctor.
 - Auditar, revisar ou otimizar CLI existente (seção Auditoria de CLI existente).
 - Não use para: script one-off de uma execução; MCP server (use `mcp-builder` + `official/mcp/fastmcp`); wizard de setup humano (`official/devops/setup-wizard-generator`); bash curto sem JSON.
+
+## Variante: utilitário atômico
+
+Use quando o pedido é um script de UM comando ou UM arquivo (converter, crop, rename, probe pontual),
+sem API/service/auth. Não force discovery, resolve, config em `~/.config`, lista de verbos nem companion skill.
+
+O que continua obrigatório:
+- `--help` e `--version`; argumentos explícitos para entrada e saída (nada de escolher pasta/arquivo por conta própria).
+- `--json` imprime UM objeto JSON puro no stdout (`{"ok": true, "data": {...}}` ou `{"ok": false, "error": {"code", "message"}}`), exit 0 sucesso, 1 falha de processamento, 2 uso/argumento/entrada, 130 em Ctrl+C.
+- Erros com código e mensagem; segredo nunca em log/saída.
+- Escrita atômica: temporário na MESMA pasta do destino + `os.replace`; em erro apaga o temporário; nunca deixa arquivo parcial; nunca toca no arquivo de entrada.
+- Validar argumentos e ambiente antes de processar; se depender de lib rara, `doctor --json` checa só o que ele usa.
+- Teste mínimo: `--help`, `--version`, `doctor --json` (se existir), 1 execução real e casos de rejeição; sem harness, navegador ou screenshot.
+
+O que NÃO se aplica: discovery/resolve, auth em camadas, cursor/paginação, dry-run (quando a operação é única e o destino é arquivo novo), retry/timeout de rede, companion skill e README de pacote (só se publicar).
+Exemplos: `converter_png_webp_q95.py` e `smart_crop.py` em `~/Desktop/Conversao`.
 
 ## Setup ao instalar (primeiro uso)
 
@@ -41,6 +57,13 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 - API de biblioteca (typer, click, commander, clap, SDK): consulte o MCP Context7 antes de codar (`mcp__context7__resolve_library_id`, depois `query_docs`); não confie de memória numa versão antiga.
 - Convenção: código em `~/clis/<nome>/`; binário final em `~/.local/bin/` (já no PATH).
 
+### Sanidade de interpretador/PYTHONPATH (Python)
+
+- Confira `which python3; python3 -V` e teste o import das libs que o script usa no interpretador que executa de fato (`#!/usr/bin/env python3`). Nesta máquina: `/usr/bin/python3` é 3.9.6 com Pillow; Homebrew 3.15.3 não tem Pillow.
+- `PYTHONPATH` de outro ambiente (ex.: venv Python 3.14 do Hermes) contamina um interpretador antigo e quebra `import PIL` com `cannot import name '_imaging'`. Se o primeiro import falhar, remova de `sys.path` só as entradas vindas de `PYTHONPATH` e tente de novo; detalhes e snippet em `references/ambiente-runtime.md`.
+- Teste com o ambiente limpo (`env -u PYTHONPATH <py> script doctor --json`) e com `PYTHONPATH` poluído (ex.: `PYTHONPATH=<venv-3.14>/site-packages <py> script doctor --json`); os dois precisam passar.
+- Não confie num import que só funciona dentro da sua ferramenta: rode pelo PATH real (`/usr/bin/env python3 ...`) e também com `/usr/bin/python3`, se for o alvo.
+
 ## Quick Reference
 
 - Contrato completo, envelope JSON, exit codes, auth e companion skill: `references/contrato.md`.
@@ -50,6 +73,8 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 - Checklist de auditoria de CLI existente: seção **Auditoria de CLI existente** abaixo.
 - Complementos (skills, plugins, MCPs, hub/externos): `references/complementos.md`.
 - Setup em máquina nova (o que checar e instalar antes de codar): `references/setup.md`.
+- Ambiente/interpretador e `PYTHONPATH`: `references/ambiente-runtime.md`.
+- Lições de campo de outros projetos: `references/pitfalls-de-campo.md`.
 
 ## Procedure
 
@@ -79,7 +104,7 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
    Concluído quando: todos os itens passaram e o startup está no orçamento (ou a exceção está anotada).
 
 7. **Companion skill e README**
-   Crie a skill de uso com `skill_manage(action="create")` em `~/.hermes/skills/<nome>/SKILL.md` (template em `references/contrato.md`): como verificar instalação, primeiro comando, auth, discovery, caminho seguro de leitura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README, documente a política JSON (envelope, sucesso, erro, exemplo por família).
+   Em utilitário atômico, dispense esta etapa. Nos demais, crie a skill de uso com `skill_manage(action="create")` em `~/.hermes/skills/<nome>/SKILL.md` (template em `references/contrato.md`): como verificar instalação, primeiro comando, auth, discovery, caminho seguro de leitura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README, documente a política JSON (envelope, sucesso, erro, exemplo por família).
    Concluído quando: a skill de uso existe, cita comandos reais testados, e a sessão seguinte opera o CLI só lendo ela.
 
 ## Auditoria de CLI existente
@@ -128,26 +153,18 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 4. **URL direta de um SKILL.md** (`hermes skills install https://raw.../SKILL.md`) baixa só o arquivo: as referências e os templates ficam para trás; para levar a pasta inteira use clone ou tap.
 5. **Conferir o remoto**: `gh api repos/<owner>/<repo>/contents --jq '.[].name'` e a versão em `.../contents/SKILL.md` (base64 -d). Sem chave SSH registrada o push falha com `Permission denied (publickey)`: troque o remote para HTTPS e rode `gh auth setup-git` (detalhe na skill `github`).
 6. Ao publicar versão nova, atualize as cópias locais (default, command-code, cmd) e confira com `diff -r`; a cópia do cmd permanece sem referências Hermes.
+7. **Frontmatter no schema Agent Skills** (para o `quick_validate` do skill-creator aceitar): no topo só `name`, `description`, `license`, `compatibility`, `metadata` (e `allowed-tools`); `author`, `version` e `platforms` vão dentro de `metadata` (tags e related_skills em `metadata.hermes`). Valide com `python3 ~/.hermes/skills/skill-creator/scripts/quick_validate.py <pasta-da-skill>` (requer `pyyaml` no Python que roda). A mensagem `Unexpected key(s) in SKILL.md frontmatter: author, platforms, version` é esse desvio; o Hermes carrega os dois formatos, mas validator e registry olham as chaves permitidas. Ao subir versão, acerte também a versão citada no README e o `metadata.version` de **cada** cópia.
+8. **Clone de prova depois do push**: `git clone --depth 1 <URL> ~/.hermes/cache/scratch/clone-check-<hora>`, confira `git rev-parse --short HEAD` igual ao `gh api repos/<owner>/<repo>/commits/main --jq '.sha[0:7]'`, e no clone as versões de `SKILL.md`, `cmd/<nome>/SKILL.md` e o texto/versão do README. Só isso prova que quem instalar por clone pega a versão nova; `push` com sucesso não é a resposta final.
 
 ## Pitfalls
-- **Port de lógica JS→Python: procurar antes a mesma conta já no gerador.** Antes de criar módulo novo de port, grepar o gerador por onde os mesmos deltas já são assados (ex.: `_bake_panel`/`_bake_padroes` no `bm_cli.py`); portar/estender em vez de duplicar. Testar contra valores derivados da fórmula, nunca contra fixture antigo que pode estar defasado.
-- **Delegar a modelo local: 1 bloco = 1 arquivo-alvo e critério de aceite.** Brief com 5 subtarefas faz o subagente entrar em ciclo de leitura (visto: 45 min repetindo `read_file`/`terminal` em loop, 0 arquivos escritos); escrever no brief "máximo 3 leituras antes de editar; >8 chamadas sem editar = pare e devolva o que tem". O brief tem que ser autossuficiente (o subagente não vê a conversa).
-- **Modelo local com contexto gigante + outro modelo residente derruba o Metal**: `llama-server` com `--ctx-size` 746k e KV q8 respondeu `Insufficient Memory`/`Compute error` durante 19 retries; baixar o contexto no `window_overrides.json`/`presets.ini` (~65536) e reiniciar o router resolveu. Resposta runaway (20k+ tokens, `finish_reason=length`) também acontece: matar o child `llama-server` e deixar o retry do cliente; conferir em `git status`/diff se o arquivo foi realmente escrito (relato do subagente não é prova).
-- **Testes que travam lista exata de IDs ou textos de UI/HTML**: ao adicionar um ID novo (menu, botão, campo), o teste que compara a lista exata quebra. Estender a lista esperada no mesmo commit e documentar os IDs novos. Em auditoria de qualquer diff que mexa em template/HTML/JS: rodar esse teste primeiro e conferir que os IDs antigos continuam na ordem.
-- **Falha dupla no mesmo bloco em modelo local = fallback declarado.** Depois de 2 falhas da rota mais alta (ex.: `qwen-hard`) no mesmo bloco, não insistir na 3ª: o orquestrador/supervisor assume a escrita ou troca de rota, registra `causa` (model/spec/env) no ledger e re-testa de fora. Sem registro não é fallback, é atalho.
-- **Fixture de ouro só vale se saiu do código atual.** Snapshot de sample gerado antes de uma mudança de defaults (ex.: `estado_inicial_exemplo.json` com fx antigo) reprova regressão falsa. Capturar o baseline rodando antes de editar, ou comparar contra fórmula/constantes; em auditoria, se não existe teste de "chamada sem argumento = idêntico ao atual", pedir um.
-- `python3` no terminal é 3.9.6: não use sintaxe 3.10+ (`match`, `X | Y`) sem venv do Homebrew/uv. Verifique o interpretador antes.
 - Não use `-f` curto para duas opções (Typer/Click fica ambíguo).
 - Comando interativo nunca bloqueia quando stdin não é TTY; ofereça `--yes` e defaults.
 - Não esconda escrita em verbo amplo (`fix`, `sync`, `auto`); escrita é verbo nomeado com `--dry-run`.
 - Não coloque dependência pesada no import de topo; startup é requisito.
 - Não crie CLI com nome já ocupado no PATH; `command -v` primeiro.
-- Skill recém-criada pode não aparecer em `skills_list` na mesma sessão (loader cacheado); neste desktop o índice se atualizou após instalar, e se não aparecer use `/reload skills` (CLI/TUI) ou sessão nova.
-- Ao entregar a criação de um CLI a um agente Hermes em sessão one-shot (`hermes -z` ou `hermes chat --oneshot`), suba antes `delegation.oneshot_max_children` (default 2) para o número de blocos planejado, no perfil que delega: cada bloco via `delegate_task` consome a cota e, ao estourar (`Delegation budget ... exhausted (2/2 subagents used)`), o agente faz o resto inline ou cai para o CLI pago fora da escada. Confira também nesse perfil `local_runtime.enabled: true` (o switch é por perfil mesmo com o default ligado) e o provider das rotas locais no config dele (ex.: glimmer-local com base_url); sem isso as rotas `llamacpp`/`glimmer` falham com `local model server is turned off` e o ledger só registra fail cause=env.
-- `uv tool install` aceita um pacote por vez (`uv tool install ruff`, depois `uv tool install mypy`); dois nomes juntos dão `unexpected argument`.
-- `skill_manage` escreve só no perfil ativo. Para dar a skill a outro perfil/agente (ex.: `command-code`), copie a pasta inteira para `~/.hermes/profiles/<nome>/skills/<categoria>/<skill>/` e confirme com `diff -r`.
-- SKILL.md carrega inteiro no contexto de toda sessão que a usa: mantenha o corpo enxuto (perto de 200 linhas) e mova profundidade para `references/<tópico>.md` com um ponteiro no corpo. O lint de skill acusa `oversized-body` quando passa disso.
+- SKILL.md carrega inteiro no contexto de toda sessão que a usa: mantenha o corpo enxuto e mova profundidade para `references/<tópico>.md` com um ponteiro no corpo. O lint de skill acusa `oversized-body` quando passa disso.
 - Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes), perfil command-code em `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator`, e versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as duas cópias e mantenha a do cmd sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
+- Lições de campo de outros projetos (port JS→Python, modelo local, UI/HTML, delegação one-shot, uv) e verificações específicas (GUI, UI/HTML, fallback local) estão em `references/pitfalls-de-campo.md`.
 
 ## Verification
 
@@ -156,8 +173,8 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 - [ ] Escrita exige `--dry-run`/confirmação; auth nunca aparece em saída nem log
 - [ ] `command -v <nome>` funciona e smoke test rodou de `/tmp`
 - [ ] Startup medido contra o orçamento do stack
-- [ ] Companion skill em `~/.hermes/skills/<nome>/` com 3 exemplos testados
-- [ ] CLI que dirige GUI: aceite real numa janela inócua (ex.: `open -a TextEdit /tmp/te_doc.txt`; nunca a janela do Hermes em sessão ativa), conferindo o efeito pela árvore AX (`cua-driver call get_window_state`) e não só pelo 204; aba oculta de Chromium headless não roda o poll JS (`document.hidden`), então teste o polling por HTTP puro e digite com ~0,8 s de pausa depois do clique.
+- [ ] Companion skill em `~/.hermes/skills/<nome>/` com 3 exemplos testados (dispensada em utilitário atômico)
 - [ ] Em auditoria: baseline de startup e relatório P0-P3 entregues antes de editar
-- [ ] IDs/strings novos de UI/HTML entraram junto com a atualização do teste de lista exata
-- [ ] Fallback por 2 falhas de modelo local registrado (rota, causa, evidência) antes de assumir a escrita
+- [ ] Skill publicada: frontmatter no schema Agent Skills passa no `quick_validate.py` e um clone raso confirma no `HEAD` remoto a versão nova (SKILL.md, cópia cmd e README)
+- [ ] Casos específicos (GUI, UI/HTML, modelo local): ver `references/pitfalls-de-campo.md`
+

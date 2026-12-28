@@ -4,7 +4,7 @@ description: "Cria, audita e otimiza CLIs agent-first: contrato JSON estável, d
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.2.8"
+  version: "0.3.0"
 ---
 
 # CLI Inteligente Creator
@@ -19,6 +19,22 @@ Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comand
 - Auditar, revisar ou otimizar CLI existente (seção Auditoria de CLI existente).
 - Não use para: script one-off de uma execução; MCP server (use `mcp-builder` + `fastmcp`); wizard de setup humano; bash curto sem JSON.
 
+## Variante: utilitário atômico
+
+Use quando o pedido é um script de UM comando ou UM arquivo (converter, crop, rename, probe pontual), sem
+API/service/auth. Não force discovery, resolve, config em `~/.config`, lista de verbos nem companion skill.
+
+O que continua obrigatório:
+- `--help` e `--version`; argumentos explícitos para entrada e saída (nada de escolher pasta/arquivo por conta própria).
+- `--json` imprime UM objeto JSON puro no stdout (`{"ok": true, "data": {...}}` ou `{"ok": false, "error": {"code", "message"}}`), exit 0 sucesso, 1 falha de processamento, 2 uso/argumento/entrada, 130 em Ctrl+C.
+- Erros com código e mensagem; segredo nunca em log/saída.
+- Escrita atômica: temporário na MESMA pasta do destino + `os.replace`; em erro apaga o temporário; nunca deixa arquivo parcial; nunca toca no arquivo de entrada.
+- Validar argumentos e ambiente antes de processar; se depender de lib rara, `doctor --json` checa só o que ele usa.
+- Teste mínimo: `--help`, `--version`, `doctor --json` (se existir), 1 execução real e casos de rejeição; sem harness, navegador ou screenshot.
+
+O que NÃO se aplica: discovery/resolve, auth em camadas, cursor/paginação, dry-run (quando a operação é única e o destino é arquivo novo), retry/timeout de rede, companion skill e README de pacote (só se publicar).
+Exemplos: conversores e scripts de crop/imagem de um comando só.
+
 ## Prerequisites
 
 Confira o toolchain antes de escolher runtime:
@@ -31,6 +47,13 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 - Regra de runtime: reuse o toolchain presente; só instale outro quando o ganho for material. Matriz em `references/stacks.md`.
 - Convenção: código em `~/clis/<nome>/`; binário final em `~/.local/bin/` (já no PATH).
 
+### Sanidade de interpretador/PYTHONPATH (Python)
+
+- Confira `which python3; python3 -V` e teste o import das libs que o script usa no interpretador que executa de fato (`#!/usr/bin/env python3`). Nesta máquina: `/usr/bin/python3` é 3.9.6 com Pillow; Homebrew 3.15.3 não tem Pillow.
+- `PYTHONPATH` de outro ambiente (ex.: venv Python 3.14 de outra ferramenta) contamina um interpretador antigo e quebra `import PIL` com `cannot import name '_imaging'`. Se o primeiro import falhar, remova de `sys.path` só as entradas vindas de `PYTHONPATH` e tente de novo; detalhes e snippet em `references/ambiente-runtime.md`.
+- Teste com o ambiente limpo (`env -u PYTHONPATH <py> script doctor --json`) e com `PYTHONPATH` poluído (ex.: `PYTHONPATH=<venv-3.14>/site-packages <py> script doctor --json`); os dois precisam passar.
+- Não confie num import que só funciona dentro da sua ferramenta: rode pelo PATH real (`/usr/bin/env python3 ...`) e também com `/usr/bin/python3`, se for o alvo.
+
 ## Quick Reference
 
 - Contrato completo, envelope JSON, exit codes, auth e companion skill: `references/contrato.md`.
@@ -38,6 +61,8 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 - Empacotamento: `templates/pyproject.toml`, `templates/Makefile`.
 - Stack por caso e orçamentos de performance: `references/stacks.md`.
 - Checklist de auditoria de CLI existente: seção **Auditoria de CLI existente** abaixo.
+- Ambiente/interpretador e `PYTHONPATH`: `references/ambiente-runtime.md`.
+- Lições de campo de outros projetos: `references/pitfalls-de-campo.md`.
 
 ## Procedure
 
@@ -67,7 +92,7 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
    Concluído quando: todos os itens passaram e o startup está no orçamento (ou a exceção está anotada).
 
 7. **Companion skill e README**
-   Crie a skill de uso em `~/.commandcode/skills/<nome>/SKILL.md` (ou `.commandcode/skills/<nome>/SKILL.md` no repo), com frontmatter `name` igual ao nome da pasta e `description` dizendo o que faz e quando usar (padrão Agent Skills). Template em `references/contrato.md`. Inclua: como verificar instalação, primeiro comando, auth, discovery, leitura segura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README do projeto, documente a política JSON (envelope, sucesso, erro, exemplo por família).
+   Em utilitário atômico, dispense esta etapa. Nos demais, crie a skill de uso em `~/.commandcode/skills/<nome>/SKILL.md` (ou `.commandcode/skills/<nome>/SKILL.md` no repo), com frontmatter `name` igual ao nome da pasta e `description` dizendo o que faz e quando usar (padrão Agent Skills). Template em `references/contrato.md`. Inclua: como verificar instalação, primeiro comando, auth, discovery, leitura segura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README do projeto, documente a política JSON (envelope, sucesso, erro, exemplo por família).
    Concluído quando: `cmd skills list` mostra a skill de uso sem aviso, ela cita comandos reais testados, e a sessão seguinte opera o CLI só lendo ela.
 
 ## Auditoria de CLI existente
@@ -122,10 +147,6 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 
 ## Pitfalls
 
-- **Testes que travam lista exata de IDs ou textos de UI/HTML**: ao adicionar um ID novo (menu, botão, campo), o teste que compara a lista exata quebra. Estender a lista esperada no mesmo commit e documentar os IDs novos.
-- **Falha dupla no mesmo bloco em modelo local = fallback declarado.** Depois de 2 falhas da rota mais alta no mesmo bloco, não insistir na 3ª: assumir a escrita ou trocar de rota, registrar a causa (model/spec/env) e re-testar de fora.
-- **Fixture de ouro só vale se saiu do código atual.** Snapshot de sample gerado antes de uma mudança de defaults reprova regressão falsa; capturar o baseline antes de editar ou comparar contra fórmula/constantes.
-- `python3` no terminal é 3.9.6: não use sintaxe 3.10+ (`match`, `X | Y`) sem venv do Homebrew/uv. Verifique o interpretador antes.
 - Não use `-f` curto para duas opções (Typer/Click fica ambíguo).
 - Comando interativo nunca bloqueia quando stdin não é TTY; ofereça `--yes` e defaults.
 - Não esconda escrita em verbo amplo (`fix`, `sync`, `auto`); escrita é verbo nomeado com `--dry-run`.
@@ -133,8 +154,8 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 - Não crie CLI com nome já ocupado no PATH; `command -v` primeiro.
 - Confirme a skill de uso com `cmd skills list`; skill recém-instalada só carrega em sessão nova.
 - Confira `command -v uv` antes de usar; versão e PATH podem mudar.
-- `uv tool install` aceita um pacote por vez (`uv tool install ruff`, depois `uv tool install mypy`); dois nomes juntos dão `unexpected argument`.
 - Cópias desta skill: esta adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator`, e as cópias Hermes em `~/.hermes/skills/software-development/cli-inteligente-creator` e `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator`. Ao mudar uma, confira as outras com `diff -r`.
+- Lições de campo (port, modelo local, UI/HTML, fixture de ouro, uv) e verificações específicas estão em `references/pitfalls-de-campo.md`.
 
 ## Verification
 
@@ -143,8 +164,6 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 - [ ] Escrita exige `--dry-run`/confirmação; auth nunca aparece em saída nem log
 - [ ] `command -v <nome>` funciona e smoke test rodou de `/tmp`
 - [ ] Startup medido contra o orçamento do stack
-- [ ] Companion skill em `~/.commandcode/skills/<nome>/` com 3 exemplos testados (visível em `cmd skills list`)
-- [ ] CLI que dirige GUI: aceite real numa janela inócua (ex.: `open -a TextEdit /tmp/te_doc.txt`; nunca a janela do Hermes em sessão ativa), conferindo o efeito pela árvore AX (`cua-driver call get_window_state`) e não só pelo 204; aba oculta de Chromium headless não roda o poll JS (`document.hidden`), então teste o polling por HTTP puro e digite com ~0,8 s de pausa depois do clique.
+- [ ] Companion skill em `~/.commandcode/skills/<nome>/` com 3 exemplos testados (visível em `cmd skills list`) — dispensada em utilitário atômico
 - [ ] Em auditoria: baseline de startup e relatório P0-P3 entregues antes de editar
-- [ ] IDs/strings novos de UI/HTML entraram junto com a atualização do teste de lista exata
-- [ ] Fallback por 2 falhas de modelo local registrado (rota, causa, evidência) antes de assumir a escrita
+- [ ] Casos específicos (GUI, UI/HTML, modelo local): ver `references/pitfalls-de-campo.md`
