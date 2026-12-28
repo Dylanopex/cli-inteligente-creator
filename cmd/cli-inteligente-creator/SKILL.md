@@ -4,7 +4,7 @@ description: "Cria, audita e otimiza CLIs agent-first: contrato JSON estável, d
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.2.7"
+  version: "0.2.8"
 ---
 
 # CLI Inteligente Creator

@@ -2,7 +2,7 @@
 
 Skill de Hermes Agent (formato Agent Skills, `SKILL.md` + `references/` + `templates/`) para criar, auditar e otimizar CLIs agent-first: contrato JSON estável (`{ok,data,error,meta}`), `doctor --json`, verbos estreitos, `--dry-run`, exit codes, startup abaixo de 300 ms, README e companion skill.
 
-Versão atual: 0.2.7 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
+Versão atual: 0.2.8 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
 
 ## Instalar no seu Hermes
 
@@ -22,7 +22,7 @@ hermes skills install <identificador que o search mostrar> --yes
 
 ## Para o Command Code (cmd)
 
-O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.2.7, com caminhos e companion skill próprios do cmd). Instalação:
+O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.2.8, com caminhos e companion skill próprios do cmd). Instalação:
 
 ```bash
 cp -R cmd/cli-inteligente-creator ~/.commandcode/skills/cli-inteligente-creator

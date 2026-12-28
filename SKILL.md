@@ -1,11 +1,11 @@
 ---
 name: cli-inteligente-creator
 description: "Cria CLIs agent-first, rápidas e verificáveis."
-version: 0.2.7
-author: Savio (Dylan), Hermes Agent
 license: MIT
-platforms: [linux, macos]
+compatibility: "macOS, Linux"
 metadata:
+  author: "Savio (Dylan), Hermes Agent"
+  version: 0.2.8
   hermes:
     tags: [cli, scripts, python, node, rust, go, agent-first]
     related_skills: [test-driven-development, requesting-code-review, systematic-debugging]
