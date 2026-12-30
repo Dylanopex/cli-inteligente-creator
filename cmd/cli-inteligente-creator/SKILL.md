@@ -4,7 +4,7 @@ description: "Cria, audita e otimiza CLIs agent-first: contrato JSON estável, d
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # CLI Inteligente Creator
@@ -72,7 +72,7 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 
 2. **Contrato do comando antes de codar**
    Esboce e tenha aprovado: `--help`, `--version`, `doctor --json`, discovery (contas/workspaces/repos), resolve (nome/URL/slug para ID estável), leitura (`list`/`get` com `--limit` e cursor), escrita estreita (um verbo por ação, com `--dry-run`/`--preview`), escape hatch (`request`/`api`), `--json` em todo comando que devolve dado. Nunca exponha só `request`.
-   Concluído quando: o contrato escrito foi aprovado, com nome de cada comando e formato JSON.
+   Concluído quando: o contrato escrito foi aprovado, com nome de cada comando e formato JSON; toda condição sobreposta, base de índice e campo opcional com arquivo está fechada ou escalada (ver "Contrato ambíguo, trabalho paralelo e relatório").
 
 3. **Auth e config**
    Precedência: env var padrão do serviço, depois `~/.config/<nome>/config.toml` (ou `~/.<nome>/config.toml`), depois flag `--api-key` só para teste pontual. Nunca imprima token; `doctor --json` informa `auth_source` e o passo que falta; config com permissão 0600; erros e logs redigem segredos.
@@ -94,6 +94,14 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 7. **Companion skill e README**
    Em utilitário atômico, dispense esta etapa. Nos demais, crie a skill de uso em `~/.commandcode/skills/<nome>/SKILL.md` (ou `.commandcode/skills/<nome>/SKILL.md` no repo), com frontmatter `name` igual ao nome da pasta e `description` dizendo o que faz e quando usar (padrão Agent Skills). Template em `references/contrato.md`. Inclua: como verificar instalação, primeiro comando, auth, discovery, leitura segura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README do projeto, documente a política JSON (envelope, sucesso, erro, exemplo por família).
    Concluído quando: `cmd skills list` mostra a skill de uso sem aviso, ela cita comandos reais testados, e a sessão seguinte opera o CLI só lendo ela.
+
+## Contrato ambíguo, trabalho paralelo e relatório
+
+- Antes de codar, liste decisões fechadas e dúvidas. Se regra se sobrepõe (duas classes para o mesmo token, ordem de `if`s, índice 0/1, campo opcional) ou o texto admite duas leituras, pare e pergunte; não escolha em silêncio. Condições no mesmo campo pedem ORDEM explícita; repita e teste cada ramo.
+- Trabalho paralelo: um worktree/branch por agente, ownership disjunto, zero edição de doc central nos branches (o integrador escreve depois) e emenda testada em clone novo pós-merge. Módulo dependente de outro branch: implemente contra assinatura congelada, sem stubs, e declare "não verificado end-to-end (depende de X)".
+- Relatório final separa "Testado" (comando + resultado) de "Não verificado" e lista "Decisões tomadas" fora do contrato. JSON: índice 1-based espelhando item/linha, classes sem sobreposição ou com prioridade declarada, arquivo opcional validado quando presente.
+
+Detalhamento, modelo de brief e modelo de relatório em `references/paralelo-e-contrato.md`.
 
 ## Auditoria de CLI existente
 
@@ -154,12 +162,20 @@ Carregue só o que o caso pede. No `cmd`, veja o que existe com `cmd skills list
 - Não crie CLI com nome já ocupado no PATH; `command -v` primeiro.
 - Confirme a skill de uso com `cmd skills list`; skill recém-instalada só carrega em sessão nova.
 - Confira `command -v uv` antes de usar; versão e PATH podem mudar.
-- Cópias desta skill: esta adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator`, e as cópias Hermes em `~/.hermes/skills/software-development/cli-inteligente-creator` e `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator`. Ao mudar uma, confira as outras com `diff -r`.
+- Cópias desta skill: esta adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` e para o CLI OMP em `~/.agents/skills/cli-inteligente-creator`; as cópias Hermes em `~/.hermes/skills/software-development/cli-inteligente-creator`, `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator` e `~/.hermes/profiles/omp/skills/software-development/cli-inteligente-creator`. Ao mudar uma, confira as outras com `diff -r`; as adaptadas não citam ferramentas Hermes.
+- Spec de CLI com condições no mesmo campo (classificação, fallback, prioridade): feche a ORDEM das condições no brief (se X então classe1 mesmo com Y; senão se Y descarta; senão classe2); se o texto soar ambíguo mesmo assim, o agente para e pergunta antes de codar.
+- Quando o CLI é dividido entre agentes paralelos por módulo/arquivo, congele no plano as assinaturas cruzadas e os campos de retorno; ownership disjunto, docs centrais no integrador, emenda testada em clone novo pós-merge.
+- Agente de módulo isolado, sem dependência mergeada, separa no relatório "Testado" (com comando e resultado) de "Não verificado end-to-end (depende de X)".
+- Relatório JSON: índice que espelha item/linha é 1-based; classes de diferença sem sobreposição ou com prioridade; arquivo opcional citado no índice é validado quando presente.
 - Lições de campo (port, modelo local, UI/HTML, fixture de ouro, uv) e verificações específicas estão em `references/pitfalls-de-campo.md`.
 
 ## Verification
 
 - [ ] Contrato aprovado antes do código
+- [ ] Decisões e ambiguidades listadas antes de codar; condições sobrepostas com ordem declarada
+- [ ] Em trabalho paralelo: worktree/branch próprio, ownership disjunto, docs centrais no integrador, emenda testada em clone novo
+- [ ] Relatório separa "Testado" de "Não verificado" (com dependência que faltou)
+- [ ] JSON: índice 1-based quando espelha item/linha; classes exclusivas ou com prioridade; arquivo opcional validado; exemplo preenchido no README
 - [ ] `doctor --json` e `--json` de leitura validam como JSON puro no stdout
 - [ ] Escrita exige `--dry-run`/confirmação; auth nunca aparece em saída nem log
 - [ ] `command -v <nome>` funciona e smoke test rodou de `/tmp`

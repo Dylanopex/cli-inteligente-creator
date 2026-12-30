@@ -5,7 +5,7 @@ license: MIT
 compatibility: "macOS, Linux"
 metadata:
   author: "Savio (Dylan), Hermes Agent"
-  version: 0.3.0
+  version: 0.4.0
   hermes:
     tags: [cli, scripts, python, node, rust, go, agent-first]
     related_skills: [test-driven-development, requesting-code-review, systematic-debugging]
@@ -13,7 +13,7 @@ metadata:
 
 # CLI Inteligente Creator
 
-Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comando `doctor`, verbos estreitos de leitura e escrita, startup rápido e testes de contrato. Cobre Python, Node/TS, Rust e Go. Não cobre GUI, MCP server nem script descartável.
+Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comando `doctor`, verbos estreitos de leitura e escrita, startup rápido e testes de contrato. Cobre Python, Node/TS, Rust e Go. Não cobre GUI nem MCP server; script descartável de um comando cai na variante "utilitário atômico" abaixo.
 
 ## When to Use
 
@@ -21,7 +21,8 @@ Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comand
 - Automação que será rodada por ele ou por agente, de qualquer diretório.
 - Modernizar CLI existente para JSON estável, exit codes, dry-run e doctor.
 - Auditar, revisar ou otimizar CLI existente (seção Auditoria de CLI existente).
-- Não use para: script one-off de uma execução; MCP server (use `mcp-builder` + `official/mcp/fastmcp`); wizard de setup humano (`official/devops/setup-wizard-generator`); bash curto sem JSON.
+- **Regra OURO (Dylan, todas as situações):** escrever script é sempre delegado ao @command-code com esta skill carregada na tarefa, inclusive harness de teste, utilitário de um arquivo e descartável de uma execução. Chrollo não escreve script à mão; rodar o script pronto e conferir a saída real é do agente principal, e o relato do filho não substitui essa conferência.
+- Não use para: MCP server (use `mcp-builder` + `official/mcp/fastmcp`); wizard de setup humano (`official/devops/setup-wizard-generator`); bash curto sem JSON; GUI.
 
 ## Variante: utilitário atômico
 
@@ -63,6 +64,7 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 - `PYTHONPATH` de outro ambiente (ex.: venv Python 3.14 do Hermes) contamina um interpretador antigo e quebra `import PIL` com `cannot import name '_imaging'`. Se o primeiro import falhar, remova de `sys.path` só as entradas vindas de `PYTHONPATH` e tente de novo; detalhes e snippet em `references/ambiente-runtime.md`.
 - Teste com o ambiente limpo (`env -u PYTHONPATH <py> script doctor --json`) e com `PYTHONPATH` poluído (ex.: `PYTHONPATH=<venv-3.14>/site-packages <py> script doctor --json`); os dois precisam passar.
 - Não confie num import que só funciona dentro da sua ferramenta: rode pelo PATH real (`/usr/bin/env python3 ...`) e também com `/usr/bin/python3`, se for o alvo.
+- Em script de projeto que importa módulo local, `sys.dont_write_bytecode = True` antes do import evita `__pycache__` na árvore do projeto durante as execuções.
 
 ## Quick Reference
 
@@ -80,11 +82,12 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 
 1. **Intake (fonte, jobs, nome, auth)**
    Identifique fonte (OpenAPI, docs, curl do DevTools, SDK, app web, script existente), jobs literais (`list drafts`, `download failed job logs`, `search messages`), nome do binário e auth. Cheque o nome com `command -v <nome>`; se já existe, escolha outro. Leia o código-fonte com `read_file`/`search_files`; não presuma endpoints.
+   Com o Dylan, o escopo do intake é o script isolado: pense no script como projeto independente e não pergunte nem suponha qual app vai consumir o resultado. Quando faltam decisões, mande UMA pergunta por vez no texto do chat (não o formulário `clarify`, que tem timer), espere a resposta e formule a próxima a partir dela; não despeje uma bateria de perguntas de uma vez.
    Concluído quando: jobs, fonte, nome e auth estão explícitos e Dylan confirmou.
 
 2. **Contrato do comando antes de codar**
    Esboce no chat e tenha aprovado: `--help`, `--version`, `doctor --json`, discovery (contas/workspaces/repos), resolve (nome/URL/slug para ID estável), leitura (`list`/`get` com `--limit` e cursor), escrita estreita (um verbo por ação, com `--dry-run`/`--preview`), escape hatch (`request`/`api`), `--json` em todo comando que devolve dado. Nunca exponha só `request`.
-   Concluído quando: contrato escrito no chat e aprovado, com nome de cada comando e formato JSON.
+   Concluído quando: contrato escrito no chat e aprovado, com nome de cada comando e formato JSON; toda condição sobreposta, base de índice e campo opcional com arquivo está fechada ou escalada (ver "Contrato ambíguo, trabalho paralelo e relatório").
 
 3. **Auth e config**
    Precedência: env var padrão do serviço, depois `~/.config/<nome>/config.toml` (ou `~/.<nome>/config.toml`), depois flag `--api-key` só para teste pontual. Nunca imprima token; `doctor --json` informa `auth_source` e o passo que falta; config com permissão 0600; erros e logs redigem segredos.
@@ -106,6 +109,14 @@ python3 --version; /opt/homebrew/bin/python3 --version; node --version; pnpm --v
 7. **Companion skill e README**
    Em utilitário atômico, dispense esta etapa. Nos demais, crie a skill de uso com `skill_manage(action="create")` em `~/.hermes/skills/<nome>/SKILL.md` (template em `references/contrato.md`): como verificar instalação, primeiro comando, auth, discovery, caminho seguro de leitura, escrita/dry-run, escape hatch, o que não fazer sem aprovação, 3 exemplos copiáveis. No README, documente a política JSON (envelope, sucesso, erro, exemplo por família).
    Concluído quando: a skill de uso existe, cita comandos reais testados, e a sessão seguinte opera o CLI só lendo ela.
+
+## Contrato ambíguo, trabalho paralelo e relatório
+
+- Antes de codar, liste decisões fechadas e dúvidas. Se regra se sobrepõe (duas classes para o mesmo token, ordem de `if`s, índice 0/1, campo opcional) ou o texto admite duas leituras, pare e pergunte; não escolha em silêncio. Condições no mesmo campo pedem ORDEM explícita; repita e teste cada ramo.
+- Trabalho paralelo: um worktree/branch por agente, ownership disjunto, zero edição de doc central nos branches (o integrador escreve depois) e emenda testada em clone novo pós-merge. Módulo dependente de outro branch: implemente contra assinatura congelada, sem stubs, e declare "não verificado end-to-end (depende de X)".
+- Relatório final separa "Testado" (comando + resultado) de "Não verificado" e lista "Decisões tomadas" fora do contrato. JSON: índice 1-based espelhando item/linha, classes sem sobreposição ou com prioridade declarada, arquivo opcional validado quando presente.
+
+Detalhamento, modelo de brief e modelo de relatório em `references/paralelo-e-contrato.md`.
 
 ## Auditoria de CLI existente
 
@@ -152,7 +163,7 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 3. **README para quem chega**: diga o que a skill pede no primeiro uso (`references/setup.md`) e, se o destino também roda Command Code, inclua a cópia adaptada em `cmd/<nome>/` (instala em `~/.commandcode/skills/<nome>/`; `cmd skills list` deve listar em Global).
 4. **URL direta de um SKILL.md** (`hermes skills install https://raw.../SKILL.md`) baixa só o arquivo: as referências e os templates ficam para trás; para levar a pasta inteira use clone ou tap.
 5. **Conferir o remoto**: `gh api repos/<owner>/<repo>/contents --jq '.[].name'` e a versão em `.../contents/SKILL.md` (base64 -d). Sem chave SSH registrada o push falha com `Permission denied (publickey)`: troque o remote para HTTPS e rode `gh auth setup-git` (detalhe na skill `github`).
-6. Ao publicar versão nova, atualize as cópias locais (default, command-code, cmd) e confira com `diff -r`; a cópia do cmd permanece sem referências Hermes.
+6. Ao publicar versão nova, atualize as cópias locais (default, command-code, omp, cmd e `~/.agents/skills/cli-inteligente-creator`) e confira com `diff -r`; as cópias do cmd e do OMP CLI permanecem sem referências Hermes.
 7. **Frontmatter no schema Agent Skills** (para o `quick_validate` do skill-creator aceitar): no topo só `name`, `description`, `license`, `compatibility`, `metadata` (e `allowed-tools`); `author`, `version` e `platforms` vão dentro de `metadata` (tags e related_skills em `metadata.hermes`). Valide com `python3 ~/.hermes/skills/skill-creator/scripts/quick_validate.py <pasta-da-skill>` (requer `pyyaml` no Python que roda). A mensagem `Unexpected key(s) in SKILL.md frontmatter: author, platforms, version` é esse desvio; o Hermes carrega os dois formatos, mas validator e registry olham as chaves permitidas. Ao subir versão, acerte também a versão citada no README e o `metadata.version` de **cada** cópia.
 8. **Clone de prova depois do push**: `git clone --depth 1 <URL> ~/.hermes/cache/scratch/clone-check-<hora>`, confira `git rev-parse --short HEAD` igual ao `gh api repos/<owner>/<repo>/commits/main --jq '.sha[0:7]'`, e no clone as versões de `SKILL.md`, `cmd/<nome>/SKILL.md` e o texto/versão do README. Só isso prova que quem instalar por clone pega a versão nova; `push` com sucesso não é a resposta final.
 
@@ -163,12 +174,27 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 - Não coloque dependência pesada no import de topo; startup é requisito.
 - Não crie CLI com nome já ocupado no PATH; `command -v` primeiro.
 - SKILL.md carrega inteiro no contexto de toda sessão que a usa: mantenha o corpo enxuto e mova profundidade para `references/<tópico>.md` com um ponteiro no corpo. O lint de skill acusa `oversized-body` quando passa disso.
-- Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes), perfil command-code em `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator`, e versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as duas cópias e mantenha a do cmd sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
+- Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes); perfil command-code em `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator` e perfil omp em `~/.hermes/profiles/omp/skills/software-development/cli-inteligente-creator` (idênticas à default); versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` e para o CLI OMP em `~/.agents/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as cópias e mantenha as adaptadas sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
+- Contrato que promete bloquear divergência em várias dimensões (preço, quantidade, unidade, validade): escreva um caso de teste por dimensão. O corpus/input de referência costuma exercitar só uma delas e as outras passam batido na verificação, ficando só no README.
+- Projeto com saída de referência byte a byte (corpus/golden): rode a geração sobre o corpus e compare com `diff`/hash depois de CADA correção; o golden é o teste de regressão e precisa seguir idêntico para o ajuste valer.
+- No README/contrato, exemplifique cada campo aninhado (lista de objetos, mapa chave→valor) com um exemplo preenchido; campo vazio (`[]` ou `{}`) não mostra o schema e vira ambiguidade quando o campo evolui.
+- Ponta solta apontada no próprio relatório (typo, singular/plural, exemplo faltando, limitação) se corrige antes de encerrar, não fica como observação; o dono cobra que não fique ponta solta.
+- Escrita atômica com `tempfile.mkstemp` + `os.replace` cria o arquivo de destino com permissão 0600; se o consumidor espera leitura ampla, defina 0644 no contrato (chmod antes do replace) e documente.
+- Spec de CLI com condições no mesmo campo (classificação, fallback, prioridade): feche a ORDEM das condições no brief (se X então classe1 mesmo com Y; senão se Y descarta; senão classe2). Agente segue o texto literalmente; condição fora de ordem vira bug silencioso que passa nos testes de exit code. Se o texto do brief soar ambíguo mesmo assim, o agente para e pergunta antes de codar.
+- Quando o CLI é dividido entre agentes paralelos por módulo/arquivo, congele no plano as assinaturas cruzadas e os campos de retorno; cada agente valida só a própria camada, e o integrador faz merge e testa as emendas num clone novo, conferindo efeito final (string, JSON, arquivo) e não só exit 0.
+- Agente de módulo isolado, sem a dependência mergeada, separa no relatório "Testado" (com comando e resultado) de "Não verificado end-to-end (depende de X)"; nunca cola os dois nem escreve "ok" para o que só leu.
+- Em relatório JSON, não invente indexação: item/linha espelhando tabela é 1-based; classes de diferença não se sobrepõem ou têm prioridade declarada; arquivo opcional citado no índice é validado quando presente.
+- Rodada paralela: documentação central (README/agent.md/log) fica com o integrador; branch de agente não edita doc central. Drift de docs entre branches vira conflito e retrabalho.
+- Ao verificar CLI entregue por outro agente, rode você mesmo um script em scratch com a matriz de casos (args, exit esperado, código de erro esperado, stdout que precisa ser JSON puro validado por `json.loads`) cobrindo cada código declarado no README; o relato do agente não substitui isso.
 - Lições de campo de outros projetos (port JS→Python, modelo local, UI/HTML, delegação one-shot, uv) e verificações específicas (GUI, UI/HTML, fallback local) estão em `references/pitfalls-de-campo.md`.
 
 ## Verification
 
 - [ ] Contrato aprovado por Dylan antes do código
+- [ ] Decisões e ambiguidades do contrato listadas antes de codar; condições sobrepostas com ordem declarada
+- [ ] Em trabalho paralelo: worktree/branch próprio, ownership disjunto, docs centrais no integrador, emenda testada em clone novo depois do merge
+- [ ] Relatório separa "Testado" (com comando e resultado) de "Não verificado" (com dependência que faltou)
+- [ ] JSON: índice 1-based quando espelha item/linha; classes exclusivas ou com prioridade; arquivo opcional existente validado; exemplo preenchido no README
 - [ ] `doctor --json` e `--json` de leitura validam como JSON puro no stdout
 - [ ] Escrita exige `--dry-run`/confirmação; auth nunca aparece em saída nem log
 - [ ] `command -v <nome>` funciona e smoke test rodou de `/tmp`
