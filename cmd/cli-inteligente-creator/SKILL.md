@@ -4,7 +4,7 @@ description: "Use em todo planejamento ou código de script e CLI."
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # CLI Inteligente Creator

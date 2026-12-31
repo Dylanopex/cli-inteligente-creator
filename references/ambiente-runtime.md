@@ -59,6 +59,33 @@ PYTHONPATH=/Users/dylanmac/.hermes/installs/755d18fbe26cd996/environments/486de3
 - `doctor --json` deve reportar o interpretador/versão e as libs que o script realmente usa
   (ex.: `pillow`), não um inventário de coisas que ele não importa.
 
+## Armadilha real: user site criado depois do boot do processo
+
+Python só põe `~/.local/lib/python3.X/site-packages` no `sys.path` se o diretório existir quando o
+processo sobe. Um processo de vida longa (gateway do Hermes, daemon, servidor) que já estava rodando
+antes de um `pip install --user` não enxerga o pacote recém-instalado: `find_spec` devolve None mesmo
+com o pacote no disco, e `importlib.invalidate_caches()` sozinho não conserta, porque limpa caches
+mas não adiciona a entrada que faltava em `sys.path`. Corrija no código do consumidor, antes de
+`find_spec`/`import`:
+
+```python
+def _ensure_user_site_on_path():
+    import importlib
+    import os
+    import site
+    import sys
+    user_site = site.getusersitepackages()
+    if user_site and os.path.isdir(user_site) and user_site not in sys.path:
+        sys.path.append(user_site)
+    importlib.invalidate_caches()
+```
+
+Exemplo real: o plugin laya do Hermes (backend `laya-mlx` instalado no user site depois de o gateway
+subir) reportava `ready false`; o patch com essa função no `backend.py`, seguido de reload do plugin
+no gateway (`reload_gateway_plugins` do `gateway/control_socket.py`), reimportou o módulo e o
+`laya_status` passou a `ready true` sem reiniciar o app. O reload do plugin só vale de imediato para
+handlers e hooks; tools e prompt do plugin carregado no meio da sessão aparecem na sessão nova.
+
 ## Sintaxe e versão
 
 - `python3` do PATH é 3.9.6: evite sintaxe 3.10+ (`match`, `X | Y`, `zip(strict=...)`) em script que

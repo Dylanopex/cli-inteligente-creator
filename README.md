@@ -2,7 +2,7 @@
 
 Skill de Hermes Agent (formato Agent Skills, `SKILL.md` + `references/` + `templates/`) para criar, auditar e otimizar CLIs agent-first: contrato JSON estável (`{ok,data,error,meta}`), `doctor --json`, verbos estreitos, `--dry-run`, exit codes, startup abaixo de 300 ms, README e companion skill. A 0.4.0 acrescenta o protocolo de contrato ambíguo, trabalho paralelo com worktrees e convenções de JSON/relatório.
 
-Versão atual: 0.5.0 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
+Versão atual: 0.5.1 · Licença: MIT · Criador: Savio (Dylan) ([github.com/Dylanopex](https://github.com/Dylanopex)) · Autoria: Savio (Dylan), Chrollo
 
 ## Instalar no seu Hermes
 
@@ -22,7 +22,7 @@ hermes skills install <identificador que o search mostrar> --yes
 
 ## Para o Command Code (cmd)
 
-O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.5.0, sem referências às ferramentas Hermes, com caminhos e companion skill próprios do cmd). Instalação:
+O mesmo conteúdo existe adaptado para o harness do `cmd` na pasta `cmd/cli-inteligente-creator/` (SKILL.md 0.5.1, sem referências às ferramentas Hermes, com caminhos e companion skill próprios do cmd). Instalação:
 
 ```bash
 cp -R cmd/cli-inteligente-creator ~/.commandcode/skills/cli-inteligente-creator
@@ -56,6 +56,11 @@ Ao carregar a skill numa máquina nova, o agente lê `references/setup.md` e con
 - `references/paralelo-e-contrato.md` — protocolo de contrato ambíguo antes de codar, trabalho paralelo com worktrees, dependência entre módulos, convenções de JSON (índice 1-based, classes, campo opcional), modelo de brief e de relatório final (Testado x Não verificado).
 - `references/pitfalls-de-campo.md` — lições de campo e verificações específicas de outros projetos (port JS→Python, modelo local, UI/HTML, delegação one-shot, uv).
 - `templates/` — `cli_skeleton.py`, `pyproject.toml`, `Makefile`.
+
+## Novidades da 0.5.1
+
+- `references/ambiente-runtime.md`: armadilha do user site criado depois do boot do processo (`~/.local/lib/python3.X/site-packages` fora do `sys.path` mesmo com o pacote no disco; `invalidate_caches()` sozinho não resolve); correção com `_ensure_user_site_on_path()` antes de `find_spec`/`import`.
+- Regra Nível S: a regra também mora no `SOUL.md` de cada perfil e cada perfil precisa da cópia da skill para ser carregável; sincronizar cópias com `cp` de arquivo, nunca `cp -R` sobre pasta existente.
 
 ## Novidades da 0.5.0
 

@@ -57,6 +57,31 @@ PYTHONPATH=/caminho/do/venv/lib/python3.14/site-packages /usr/bin/python3 script
 - `doctor --json` deve reportar o interpretador/versão e as libs que o script realmente usa
   (ex.: `pillow`), não um inventário de coisas que ele não importa.
 
+## Armadilha real: user site criado depois do boot do processo
+
+Python só põe `~/.local/lib/python3.X/site-packages` no `sys.path` se o diretório existir quando o
+processo sobe. Um processo de vida longa (daemon, servidor, processo que hospeda um plugin) que já
+estava rodando antes de um `pip install --user` não enxerga o pacote recém-instalado: `find_spec`
+devolve None mesmo com o pacote no disco, e `importlib.invalidate_caches()` sozinho não conserta,
+porque limpa caches mas não adiciona a entrada que faltava em `sys.path`. Corrija no código do
+consumidor, antes de `find_spec`/`import`:
+
+```python
+def _ensure_user_site_on_path():
+    import importlib
+    import os
+    import site
+    import sys
+    user_site = site.getusersitepackages()
+    if user_site and os.path.isdir(user_site) and user_site not in sys.path:
+        sys.path.append(user_site)
+    importlib.invalidate_caches()
+```
+
+Exemplo real: um plugin carregado por um processo de vida longa reportava `ready false` para o
+backend instalado no user site; o patch com essa função, seguido de reload do módulo no processo,
+reimportou o código e o status passou a `ready true` sem reiniciar o processo.
+
 ## Sintaxe e versão
 
 - `python3` do PATH é 3.9.6: evite sintaxe 3.10+ (`match`, `X | Y`, `zip(strict=...)`) em script que
