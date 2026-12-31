@@ -1,15 +1,19 @@
 ---
 name: cli-inteligente-creator
-description: "Cria, audita e otimiza CLIs agent-first: contrato JSON estável, doctor, verbos estreitos, dry-run, startup rápido e companion skill. Use ao criar CLI nova, transformar script em ferramenta instalável ou revisar e otimizar CLI existente."
+description: "Use em todo planejamento ou código de script e CLI."
 license: MIT
 metadata:
   author: "Savio (Dylan), Chrollo"
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # CLI Inteligente Creator
 
 Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comando `doctor`, verbos estreitos de leitura e escrita, startup rápido e testes de contrato. Cobre Python, Node/TS, Rust e Go. Não cobre GUI, MCP server nem script descartável.
+
+## Regra Nível S, sempre ativa (Dylan)
+
+Todo planejamento ou código de script começa com esta skill carregada e aplicada, sem esperar o Dylan pedir. Onde ela falhar num ponto da tarefa ou algo puder melhorá-la, corrija a cópia de trabalho na mesma tarefa, transforme a falha em lição em `Pitfalls` e sincronize as cópias (`~/.commandcode/skills/cli-inteligente-creator` e `~/.agents/skills/cli-inteligente-creator`); mudança relevante só sobe ao repositório GitHub `Dylanopex/cli-inteligente-creator` com permissão explícita do Dylan.
 
 ## When to Use
 

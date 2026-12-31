@@ -1,11 +1,11 @@
 ---
 name: cli-inteligente-creator
-description: "Cria CLIs agent-first, rápidas e verificáveis."
+description: "Use em todo planejamento ou código de script e CLI."
 license: MIT
 compatibility: "macOS, Linux"
 metadata:
   author: "Savio (Dylan), Hermes Agent"
-  version: 0.4.0
+  version: 0.5.0
   hermes:
     tags: [cli, scripts, python, node, rust, go, agent-first]
     related_skills: [test-driven-development, requesting-code-review, systematic-debugging]
@@ -15,13 +15,17 @@ metadata:
 
 Cria CLIs duráveis, agent-first e otimizadas: contrato estável em JSON, comando `doctor`, verbos estreitos de leitura e escrita, startup rápido e testes de contrato. Cobre Python, Node/TS, Rust e Go. Não cobre GUI nem MCP server; script descartável de um comando cai na variante "utilitário atômico" abaixo.
 
+## Regra Nível S, sempre ativa (Dylan)
+
+Todo planejamento ou código de script, em qualquer agente (Chrollo, command-code, omp, machi, shalnark, uvogin, cmd, OMP CLI), começa com esta skill carregada e aplicada; ninguém espera o Dylan digitar o nome da skill. Onde ela falhar num ponto da tarefa ou aparecer algo que a melhore, corrija a cópia default (`~/.hermes/skills/software-development/cli-inteligente-creator`, fonte de verdade) na mesma tarefa, transforme a falha em lição em `Pitfalls` ou na seção certa (nunca em observação solta) e sincronize as cópias (perfis command-code, omp, machi, shalnark, uvogin, pakunoda; cmd em `~/.commandcode/skills/`; OMP CLI em `~/.agents/skills/`) conferindo com `diff -r`. Mudança relevante só vai ao repositório GitHub `Dylanopex/cli-inteligente-creator` com permissão explícita do Dylan; até lá, registre a mudança no relatório final como pendente de publicação.
+
 ## When to Use
 
 - Dylan pede CLI, comando instalável, ou "transforma esse script em ferramenta".
 - Automação que será rodada por ele ou por agente, de qualquer diretório.
 - Modernizar CLI existente para JSON estável, exit codes, dry-run e doctor.
 - Auditar, revisar ou otimizar CLI existente (seção Auditoria de CLI existente).
-- **Regra OURO (Dylan, todas as situações):** escrever script é sempre delegado ao @command-code com esta skill carregada na tarefa, inclusive harness de teste, utilitário de um arquivo e descartável de uma execução. Chrollo não escreve script à mão; rodar o script pronto e conferir a saída real é do agente principal, e o relato do filho não substitui essa conferência.
+- **Regra OURO (Dylan, todas as situações):** escrever script é sempre delegado ao @command-code com esta skill carregada na tarefa, inclusive harness de teste, utilitário de um arquivo e descartável de uma execução. Chrollo não escreve script à mão; rodar o script pronto e conferir a saída real é do agente principal, e o relato do filho não substitui essa conferência. No brief do filho a verificação para em `py_compile`, `--help` e `--version` (no máximo um caso sintético); nunca mande o filho rodar os links/arquivos/serviços reais — isso é teste do agente principal e só atrasa a rodada. No `goal`/`context` do delegate_task não escreva nada entre `<` e `>` (tags HTML, placeholders tipo `<URL>`): o runtime rejeita com `unexpanded template marker` antes de despachar; escreva sem os sinais (ex.: "tag vip-root").
 - Não use para: MCP server (use `mcp-builder` + `official/mcp/fastmcp`); wizard de setup humano (`official/devops/setup-wizard-generator`); bash curto sem JSON; GUI.
 
 ## Variante: utilitário atômico
@@ -173,8 +177,9 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 - Não esconda escrita em verbo amplo (`fix`, `sync`, `auto`); escrita é verbo nomeado com `--dry-run`.
 - Não coloque dependência pesada no import de topo; startup é requisito.
 - Não crie CLI com nome já ocupado no PATH; `command -v` primeiro.
+- Ao delegar a escrita de um script, liste no brief os únicos caminhos que o filho pode criar/alterar (o script, o atalho) e proíba arquivos de probe/teste no scratch e skill companion fora do pedido; sem isso ele deixa sobras que o Dylan manda limpar.
 - SKILL.md carrega inteiro no contexto de toda sessão que a usa: mantenha o corpo enxuto e mova profundidade para `references/<tópico>.md` com um ponteiro no corpo. O lint de skill acusa `oversized-body` quando passa disso.
-- Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes); perfil command-code em `~/.hermes/profiles/command-code/skills/software-development/cli-inteligente-creator` e perfil omp em `~/.hermes/profiles/omp/skills/software-development/cli-inteligente-creator` (idênticas à default); versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` e para o CLI OMP em `~/.agents/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as cópias e mantenha as adaptadas sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
+- Cópias desta skill: default em `~/.hermes/skills/software-development/cli-inteligente-creator` (texto com ferramentas Hermes); perfis command-code, omp, machi, shalnark, uvogin e pakunoda em `~/.hermes/profiles/<nome>/skills/software-development/cli-inteligente-creator` (idênticas à default); versão adaptada para o cmd em `~/.commandcode/skills/cli-inteligente-creator` e para o CLI OMP em `~/.agents/skills/cli-inteligente-creator` (sem `terminal`/`skill_manage`/`~/.hermes`; companion skill em `~/.commandcode/skills/<nome>/`). Ao editar a default, sincronize as cópias e mantenha as adaptadas sem referências Hermes; confirme com `diff -r` e `cmd skills list`.
 - Contrato que promete bloquear divergência em várias dimensões (preço, quantidade, unidade, validade): escreva um caso de teste por dimensão. O corpus/input de referência costuma exercitar só uma delas e as outras passam batido na verificação, ficando só no README.
 - Projeto com saída de referência byte a byte (corpus/golden): rode a geração sobre o corpus e compare com `diff`/hash depois de CADA correção; o golden é o teste de regressão e precisa seguir idêntico para o ajuste valer.
 - No README/contrato, exemplifique cada campo aninhado (lista de objetos, mapa chave→valor) com um exemplo preenchido; campo vazio (`[]` ou `{}`) não mostra o schema e vira ambiguidade quando o campo evolui.
@@ -186,6 +191,7 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 - Em relatório JSON, não invente indexação: item/linha espelhando tabela é 1-based; classes de diferença não se sobrepõem ou têm prioridade declarada; arquivo opcional citado no índice é validado quando presente.
 - Rodada paralela: documentação central (README/agent.md/log) fica com o integrador; branch de agente não edita doc central. Drift de docs entre branches vira conflito e retrabalho.
 - Ao verificar CLI entregue por outro agente, rode você mesmo um script em scratch com a matriz de casos (args, exit esperado, código de erro esperado, stdout que precisa ser JSON puro validado por `json.loads`) cobrindo cada código declarado no README; o relato do agente não substitui isso.
+- CLI que seleciona ou extrai entre candidatas (maior imagem, melhor correspondência) tem um critério de aceite além do contrato: exit 0 e JSON puro podem carregar o item errado. Rode nas entradas reais do dono e confira o resultado semântico (o arquivo baixado é a foto do produto, não logo, banner ou item vizinho) antes de dizer que passou; a matriz de exit code/JSON não vê isso. Em imagem, meça com Pillow (`env -u PYTHONPATH /usr/bin/python3`) e olhe com `vision_analyze` o produto e o fundo; nome de arquivo, URL e `alt` mentem.
 - Lições de campo de outros projetos (port JS→Python, modelo local, UI/HTML, delegação one-shot, uv) e verificações específicas (GUI, UI/HTML, fallback local) estão em `references/pitfalls-de-campo.md`.
 
 ## Verification
@@ -196,6 +202,7 @@ Quando o CLI (ou esta skill) vai ser usado por outra pessoa:
 - [ ] Relatório separa "Testado" (com comando e resultado) de "Não verificado" (com dependência que faltou)
 - [ ] JSON: índice 1-based quando espelha item/linha; classes exclusivas ou com prioridade; arquivo opcional existente validado; exemplo preenchido no README
 - [ ] `doctor --json` e `--json` de leitura validam como JSON puro no stdout
+- [ ] Em CLI de seleção/extração: resultado semântico conferido nas entradas reais do dono, não só exit code e JSON
 - [ ] Escrita exige `--dry-run`/confirmação; auth nunca aparece em saída nem log
 - [ ] `command -v <nome>` funciona e smoke test rodou de `/tmp`
 - [ ] Startup medido contra o orçamento do stack
